@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClearTerms dev harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      .frame { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; }
+      #page { overflow: auto; background: #fff; color: #222; font: 16px/1.65 Georgia, serif; }
+      .policy { max-width: 680px; margin: 0 auto; padding: 40px 32px 120px; }
+      .policy h1 { font: 700 28px/1.2 system-ui, sans-serif; }
+      .policy h2 { font: 650 18px/1.3 system-ui, sans-serif; margin-top: 28px; }
+      .policy-date { color: #777; font-size: 14px; }
+      #panel { overflow: auto; border-left: 1px solid #ddd; }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div id="page"></div>
+      <aside id="panel"></aside>
+    </div>
+    <script type="module" src="./harness.tsx"></script>
+  </body>
+</html>

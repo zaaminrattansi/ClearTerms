@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeDoc } from '@/lib/analyze';
 import { getEngine, EngineError } from '@/lib/engines';
 import { getDoc, putDoc, type DocRecord } from '@/lib/storage';
-import { activeTab, extractTab, fetchDoc, isReadable } from '@/lib/tab';
+import { activeTab, extractTab, extractTabQuietly, fetchDoc, isReadable } from '@/lib/tab';
 import { canonicalUrl, diffParagraphs, hash, type DocDiff } from '@/lib/text';
 import type { PageDoc } from '@/lib/types';
 import { engineLabel, useSettings } from '../useSettings';
@@ -12,7 +12,7 @@ type State =
   | { kind: 'idle' }
   | { kind: 'working'; message: string }
   | { kind: 'error'; message: string; hint?: string }
-  | { kind: 'report'; record: DocRecord; doc?: PageDoc; diff?: DocDiff; unchanged?: boolean; remote?: boolean };
+  | { kind: 'report'; record: DocRecord; doc?: PageDoc; diff?: DocDiff; unchanged?: boolean; remote?: boolean; stale?: DocDiff };
 
 interface TabInfo {
   id?: number;
@@ -40,8 +40,16 @@ export function PageView({ onOpenSettings }: { onOpenSettings: () => void }) {
         // New page: show the saved report if we have one, otherwise the idle screen.
         setState({ kind: 'idle' });
         if (info.url) {
-          getDoc(info.url).then((rec) => {
-            if (rec && stateRef.current.kind === 'idle') setState({ kind: 'report', record: rec, unchanged: undefined });
+          getDoc(info.url).then(async (rec) => {
+            if (!rec || stateRef.current.kind !== 'idle') return;
+            setState({ kind: 'report', record: rec });
+            // Quietly check whether the policy changed since we analyzed it.
+            const t = await activeTab();
+            const doc = t ? await extractTabQuietly(t) : null;
+            if (!doc || hash(doc.paragraphs.join('\n')) === rec.hash) return;
+            const stale = diffParagraphs(rec.paragraphs, doc.paragraphs);
+            if (!stale.added.length && !stale.removed.length) return;
+            setState((s) => (s.kind === 'report' && s.record.url === rec.url ? { ...s, doc, stale } : s));
           });
         }
       }
@@ -153,6 +161,7 @@ export function PageView({ onOpenSettings }: { onOpenSettings: () => void }) {
         doc={state.doc}
         diff={state.diff}
         unchanged={state.unchanged}
+        stale={state.stale}
         remote={state.remote}
         tabId={state.remote ? undefined : tab.id}
         settings={settings}

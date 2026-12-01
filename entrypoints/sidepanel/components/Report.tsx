@@ -13,13 +13,15 @@ interface Props {
   doc?: PageDoc;
   diff?: DocDiff;
   unchanged?: boolean;
+  /** Set when the live page no longer matches the saved analysis. */
+  stale?: DocDiff;
   remote?: boolean;
   tabId?: number;
   settings: Settings;
   onRecheck: () => void;
 }
 
-export function Report({ record, doc, diff, unchanged, remote, tabId, settings, onRecheck }: Props) {
+export function Report({ record, doc, diff, unchanged, stale, remote, tabId, settings, onRecheck }: Props) {
   const { analysis } = record;
   const [filter, setFilter] = useState<'all' | 'concerns' | 'good' | 'new'>('all');
   const [active, setActive] = useState<string | null>(null);
@@ -71,10 +73,22 @@ export function Report({ record, doc, diff, unchanged, remote, tabId, settings, 
 
       <p className="summary">{analysis.summary}</p>
 
+      {stale && (
+        <div className="callout change">
+          <strong>This policy has changed since you analyzed it {timeAgo(analysis.analyzedAt)}.</strong>
+          <p>
+            {stale.added.length} paragraph{stale.added.length === 1 ? '' : 's'} added, {stale.removed.length} removed.
+          </p>
+          <button className="btn primary small" onClick={onRecheck}>
+            See what changed
+          </button>
+        </div>
+      )}
+
       {diff && (
         <div className="callout change">
           <strong>
-            This policy changed since {prevGrade ? timeAgo(prevGrade.analyzedAt) : 'your last visit'}
+            This policy changed since you last checked{prevGrade ? ` (${timeAgo(prevGrade.analyzedAt)})` : ''}
             {prevGrade && prevGrade.grade !== analysis.grade ? ` (grade ${prevGrade.grade} → ${analysis.grade})` : ''}.
           </strong>
           <p>
@@ -140,7 +154,7 @@ export function Report({ record, doc, diff, unchanged, remote, tabId, settings, 
 
       <ol className="findings">
         {shown.map((f) => (
-          <FindingCard key={f.id} f={f} active={active === f.id} missing={missing.has(f.id)} canJump={!!tabId} onJump={() => jump(f)} />
+          <FindingCard key={f.id} f={f} active={active === f.id} missing={missing.has(f.id)} canJump={!!tabId && f.verified} onJump={() => jump(f)} />
         ))}
         {shown.length === 0 && <li className="empty">Nothing here.</li>}
       </ol>

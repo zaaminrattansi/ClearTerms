@@ -8,3 +8,5 @@ dist/
 .DS_Store
 eval/results/
 coverage/
+eval/data/
+dev/dist/

@@ -68,7 +68,7 @@ export function SettingsView() {
 
         <EngineOption id="gemini" current={settings.engine} onPick={pickEngine} title="Google Gemini API" tag="Free tier available">
           Bring your own key from Google AI Studio.
-          <div className="callout subtle">On Gemini's free tier, Google may use what you send to improve its products. Paid keys are not used this way.</div>
+          <div className="callout subtle">On Gemini's free tier, Google uses what you send to improve its products. Use a paid key or the on-device engine for anything sensitive.</div>
           {settings.engine === 'gemini' && (
             <KeyFields
               keyValue={settings.geminiKey}

@@ -10,10 +10,10 @@
     "zip": "wxt zip",
     "compile": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "node --experimental-strip-types eval/run.ts",
-    "postinstall": "wxt prepare"
+    "eval": "tsx eval/run.ts",
+    "postinstall": "wxt prepare",
+    "harness": "vite --config dev/vite.config.ts"
   },
-  "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
     "react": "^19.3.1",
@@ -25,6 +25,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@wxt-dev/module-react": "^1.2.2",
+    "linkedom": "^0.18.15",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12",
     "wxt": "^0.20.27"

@@ -42,6 +42,16 @@ export async function extractTab(tab: chrome.tabs.Tab): Promise<PageDoc> {
   }
 }
 
+/** Read the tab without prompting for permission; null if we can't right now. */
+export async function extractTabQuietly(tab: chrome.tabs.Tab): Promise<PageDoc | null> {
+  if (!tab.id || !isReadable(tab.url)) return null;
+  try {
+    return await run(tab.id, extractPageInPage);
+  } catch {
+    return null;
+  }
+}
+
 export async function highlightQuote(tabId: number, quote: string): Promise<boolean> {
   try {
     return await run(tabId, highlightInPage, [quote]);
