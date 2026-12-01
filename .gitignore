@@ -1,2 +1,10 @@
-# Ignore environment files
+node_modules/
+.output/
+.wxt/
+dist/
+*.zip
 .env
+.env.*
+.DS_Store
+eval/results/
+coverage/
