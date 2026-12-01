@@ -1,25 +1,32 @@
 {
-  "name": "clearterms-extension",
-  "version": "0.1.0",
-  "description": "Summarizes Terms of Service and Privacy Policies in plain English, highlighting risky clauses.",
-  "main": "src/background/background.ts",
+  "name": "clearterms",
+  "version": "2.0.0",
+  "description": "Plain-English summaries of Terms of Service and Privacy Policies, with every claim linked to the clause it came from.",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "build": "webpack --mode production",
-    "watch": "webpack --watch"
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "compile": "tsc --noEmit",
+    "test": "vitest run",
+    "eval": "node --experimental-strip-types eval/run.ts",
+    "postinstall": "wxt prepare"
   },
+  "license": "MIT",
   "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "@anthropic-ai/sdk": "^1.15.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/chrome": "^0.1.1",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
-    "css-loader": "^7.1.2",
-    "style-loader": "^4.0.0",
-    "ts-loader": "^9.0.0",
-    "typescript": "^5.0.0",
-    "webpack": "^5.0.0",
-    "webpack-cli": "^5.0.0"
+    "@types/chrome": "^0.3.9",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12",
+    "wxt": "^0.20.27"
   }
 }
