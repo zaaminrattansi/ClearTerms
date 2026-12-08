@@ -44,12 +44,44 @@ const session = area();
 
 export function installFakeChrome(opts: { mode?: string }) {
   const tab = { id: 1, url: FIXTURE_URL, title: FIXTURE_TITLE, active: true };
+  const onMessage = event();
+  // Messages from the "content script" go to the background handler the harness installs.
+  const toBackground: { handler?: (msg: Record<string, unknown>, sender: { tab: typeof tab }) => void } = {};
+  (globalThis as unknown as { __toBackground: typeof toBackground }).__toBackground = toBackground;
+  const badge = { text: '', color: '#3b4a5a', title: '' };
+  const paintToolbar = () => {
+    const el = document.getElementById('fake-toolbar');
+    if (!el) return;
+    el.querySelector<HTMLElement>('.b')!.textContent = badge.text;
+    el.querySelector<HTMLElement>('.b')!.style.background = badge.color;
+    el.querySelector<HTMLElement>('.b')!.style.display = badge.text ? 'block' : 'none';
+    el.title = badge.title;
+  };
   (globalThis as unknown as { chrome: unknown }).chrome = {
     storage: { local, session, onChanged: local.onChanged },
-    tabs: { query: async () => [tab], onActivated: event(), onUpdated: event() },
+    tabs: {
+      query: async () => [tab],
+      onActivated: event(),
+      onUpdated: event(),
+      // Background → content script.
+      sendMessage: async (_id: number, msg: unknown) => onMessage.fire(msg, {}),
+    },
     windows: { onFocusChanged: event() },
     permissions: { contains: async () => true, request: async () => true, remove: async () => true },
-    runtime: { sendMessage: () => undefined },
+    runtime: {
+      onMessage,
+      sendMessage: (msg: Record<string, unknown>) => {
+        toBackground.handler?.(msg, { tab });
+        return Promise.resolve();
+      },
+    },
+    action: {
+      setBadgeText: async ({ text }: { text: string }) => ((badge.text = text), paintToolbar()),
+      setBadgeBackgroundColor: async ({ color }: { color: string }) => ((badge.color = color), paintToolbar()),
+      setBadgeTextColor: async () => undefined,
+      setTitle: async ({ title }: { title: string }) => ((badge.title = title), paintToolbar()),
+    },
+    sidePanel: { open: async () => undefined },
     scripting: {
       // Run the injected function against this document, as Chrome would in the tab.
       async executeScript({ func, args = [] }: { func: (...a: unknown[]) => unknown; args?: unknown[] }) {
@@ -61,6 +93,9 @@ export function installFakeChrome(opts: { mode?: string }) {
     },
   };
 
+  if (opts.mode === 'detect') {
+    local.data.settings = { engine: 'nano', autoDetect: true, autoAnalyze: true };
+  }
   if (opts.mode === 'changed') {
     // Pretend we analyzed an older version of this policy last week.
     local.data[`doc:${FIXTURE_URL}`] = olderRecord();
@@ -107,7 +142,8 @@ function installFakeNano() {
     },
   });
   (globalThis as unknown as { LanguageModel: unknown }).LanguageModel = {
-    availability: async () => 'available',
+    // ?nano=off simulates a model that can't run in the background (not downloaded yet).
+    availability: async () => (new URLSearchParams(location.search).get('nano') === 'off' ? 'downloadable' : 'available'),
     create: async (o: { initialPrompts?: { content: string }[] }) => session(o.initialPrompts?.[0]?.content ?? ''),
   };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeDoc } from '@/lib/analyze';
 import { getEngine, EngineError } from '@/lib/engines';
-import { getDoc, putDoc, type DocRecord } from '@/lib/storage';
+import { docKey, getDoc, makeRecord, putDoc, type DocRecord } from '@/lib/storage';
 import { activeTab, extractTab, extractTabQuietly, fetchDoc, isReadable } from '@/lib/tab';
 import { canonicalUrl, diffParagraphs, hash, type DocDiff } from '@/lib/text';
 import type { PageDoc } from '@/lib/types';
@@ -99,17 +99,7 @@ export function PageView({ onOpenSettings }: { onOpenSettings: () => void }) {
           addedParagraphs: diff?.added,
           onProgress: (m) => setState({ kind: 'working', message: m }),
         });
-        const record: DocRecord = {
-          url: canonicalUrl(doc.url),
-          title: doc.title,
-          host: new URL(doc.url).hostname.replace(/^www\./, ''),
-          hash: h,
-          paragraphs: doc.paragraphs,
-          analysis,
-          previous: prev
-            ? [{ hash: prev.hash, analyzedAt: prev.analysis.analyzedAt, grade: prev.analysis.grade, score: prev.analysis.score }, ...(prev.previous ?? [])].slice(0, 10)
-            : undefined,
-        };
+        const record = makeRecord(doc, h, analysis, prev);
         await putDoc(record);
         setState({ kind: 'report', record, doc, diff: diff && (diff.added.length || diff.removed.length) ? diff : undefined, remote: opts.remote });
       } catch (e) {
@@ -134,13 +124,20 @@ export function PageView({ onOpenSettings }: { onOpenSettings: () => void }) {
     [run],
   );
 
-  // A sign-up badge asked us to analyze a linked policy.
+  // A sign-up badge (mode "fetch") or the auto-detect prompt (mode "tab") asked for an analysis.
   useEffect(() => {
     if (!loaded) return;
     const take = async () => {
-      const { pendingPolicy } = (await chrome.storage.session.get('pendingPolicy')) as { pendingPolicy?: { url: string; at: number } };
+      const { pendingPolicy } = (await chrome.storage.session.get('pendingPolicy')) as { pendingPolicy?: { url: string; at: number; mode?: 'fetch' | 'tab' } };
       if (!pendingPolicy || Date.now() - pendingPolicy.at > 60_000) return;
       await chrome.storage.session.remove('pendingPolicy');
+      if (pendingPolicy.mode === 'tab') {
+        // The page may already be graded (in the background, or earlier): show that instead.
+        const saved = await getDoc(pendingPolicy.url);
+        if (saved) setState({ kind: 'report', record: saved });
+        else analyzeTab(false);
+        return;
+      }
       run(() => fetchDoc(pendingPolicy.url), { remote: true });
     };
     take();
@@ -149,7 +146,19 @@ export function PageView({ onOpenSettings }: { onOpenSettings: () => void }) {
     };
     chrome.storage.session.onChanged.addListener(onChange);
     return () => chrome.storage.session.onChanged.removeListener(onChange);
-  }, [loaded, run]);
+  }, [loaded, run, analyzeTab]);
+
+  // The background script may finish grading this tab's policy while the panel is open.
+  useEffect(() => {
+    if (!tab.url) return;
+    const key = docKey(tab.url);
+    const onChange = (changes: Record<string, chrome.storage.StorageChange>) => {
+      const rec = changes[key]?.newValue as DocRecord | undefined;
+      if (rec && stateRef.current.kind === 'idle') setState({ kind: 'report', record: rec });
+    };
+    chrome.storage.local.onChanged.addListener(onChange);
+    return () => chrome.storage.local.onChanged.removeListener(onChange);
+  }, [tab.url]);
 
   const readable = isReadable(tab.url);
   const host = tab.url && readable ? new URL(tab.url).hostname.replace(/^www\./, '') : '';

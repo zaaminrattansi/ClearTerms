@@ -40,14 +40,16 @@ export function SettingsView() {
     update({ engine });
   };
 
-  const toggleBadges = async (on: boolean) => {
+  // Sign-up badges and auto-detect share the all-sites permission: drop it only when both are off.
+  const togglePageFeature = async (key: 'signupBadges' | 'autoDetect', on: boolean) => {
     if (on) {
       const ok = await chrome.permissions.request({ origins: ['<all_urls>'] });
       if (!ok) return;
     } else {
-      await chrome.permissions.remove({ origins: ['<all_urls>'] }).catch(() => undefined);
+      const other = key === 'signupBadges' ? settings.autoDetect : settings.signupBadges;
+      if (!other) await chrome.permissions.remove({ origins: ['<all_urls>'] }).catch(() => undefined);
     }
-    update({ signupBadges: on });
+    update({ [key]: on });
   };
 
   const clearAll = async () => {
@@ -99,14 +101,35 @@ export function SettingsView() {
       </div>
       {notice && <div className="callout subtle">{notice}</div>}
 
-      <h2>Sign-up forms</h2>
+      <h2>While you browse</h2>
       <label className="toggle">
-        <input type="checkbox" checked={settings.signupBadges} onChange={(e) => toggleBadges(e.target.checked)} />
+        <input type="checkbox" checked={settings.autoDetect} onChange={(e) => togglePageFeature('autoDetect', e.target.checked)} />
         <span>
-          <b>Show a grade next to “I agree to the Terms” links</b>
-          <span className="muted">Needs access to all sites so ClearTerms can spot sign-up forms. Nothing is sent anywhere until you click a badge.</span>
+          <b>Auto-detect Terms and Privacy pages</b>
+          <span className="muted">When you open one, the ClearTerms icon shows a badge and a small prompt offers a summary. Other pages are checked locally and nothing is sent anywhere.</span>
         </span>
       </label>
+      {settings.autoDetect && (
+        <label className="toggle sub-toggle">
+          <input type="checkbox" checked={settings.autoAnalyze} disabled={settings.engine !== 'nano'} onChange={(e) => update({ autoAnalyze: e.target.checked })} />
+          <span>
+            <b>Grade them automatically</b>
+            <span className="muted">
+              {settings.engine === 'nano'
+                ? 'Uses the free on-device model in the background, so the icon shows the grade before you click.'
+                : 'Only with the On-device engine, so ClearTerms never spends API credits without a click.'}
+            </span>
+          </span>
+        </label>
+      )}
+      <label className="toggle">
+        <input type="checkbox" checked={settings.signupBadges} onChange={(e) => togglePageFeature('signupBadges', e.target.checked)} />
+        <span>
+          <b>Badges on sign-up forms</b>
+          <span className="muted">Shows a grade next to “I agree to the Terms” links. Nothing is fetched until you click a badge.</span>
+        </span>
+      </label>
+      <p className="muted small-note">Both need Chrome's “all sites” access, which ClearTerms asks for when you turn one on and gives back when both are off.</p>
 
       <h2>Data</h2>
       <p className="muted">Keys, settings, and saved policies stay in this browser's extension storage. ClearTerms has no server.</p>

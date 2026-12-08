@@ -835,3 +835,13 @@ select {
 .settings > .btn {
   align-self: flex-start;
 }
+.toggle.sub-toggle {
+  margin-left: 22px;
+}
+.toggle input:disabled + span {
+  opacity: 0.6;
+}
+.small-note {
+  font-size: 12px;
+  margin: 0;
+}

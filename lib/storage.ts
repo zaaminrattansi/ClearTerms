@@ -1,4 +1,4 @@
-import type { Analysis, EngineId } from './types';
+import type { Analysis, EngineId, PageDoc } from './types';
 import { canonicalUrl } from './text';
 import { CLAUDE_DEFAULT, GEMINI_DEFAULT } from './engines/models';
 
@@ -10,6 +10,10 @@ export interface Settings {
   claudeModel: string;
   /** Opt-in: show a grade badge next to "I agree to the Terms" links on sign-up forms. */
   signupBadges: boolean;
+  /** Opt-in: notice Terms / Privacy pages as you browse (toolbar badge + small in-page prompt). */
+  autoDetect: boolean;
+  /** With auto-detect on and the free on-device engine selected, analyze detected pages in the background. */
+  autoAnalyze: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,7 +23,21 @@ export const DEFAULT_SETTINGS: Settings = {
   claudeKey: '',
   claudeModel: CLAUDE_DEFAULT,
   signupBadges: false,
+  autoDetect: false,
+  autoAnalyze: true,
 };
+
+/** Sites where the user said "don't show the prompt here". */
+export async function getMutedHosts(): Promise<string[]> {
+  const { mutedHosts } = (await chrome.storage.local.get('mutedHosts')) as { mutedHosts?: string[] };
+  return mutedHosts ?? [];
+}
+
+export async function muteHost(host: string): Promise<void> {
+  const hosts = new Set(await getMutedHosts());
+  hosts.add(host);
+  await chrome.storage.local.set({ mutedHosts: [...hosts] });
+}
 
 export async function getSettings(): Promise<Settings> {
   const { settings } = (await chrome.storage.local.get('settings')) as { settings?: Partial<Settings> };
@@ -44,8 +62,23 @@ export interface DocRecord {
   previous?: { hash: string; analyzedAt: number; grade: Analysis['grade']; score: number }[];
 }
 
+/** Build the record for a fresh analysis, carrying the previous one into its history. */
+export function makeRecord(doc: PageDoc, docHash: string, analysis: Analysis, prev?: DocRecord): DocRecord {
+  return {
+    url: canonicalUrl(doc.url),
+    title: doc.title,
+    host: new URL(doc.url).hostname.replace(/^www\./, ''),
+    hash: docHash,
+    paragraphs: doc.paragraphs,
+    analysis,
+    previous: prev
+      ? [{ hash: prev.hash, analyzedAt: prev.analysis.analyzedAt, grade: prev.analysis.grade, score: prev.analysis.score }, ...(prev.previous ?? [])].slice(0, 10)
+      : undefined,
+  };
+}
+
 const MAX_DOCS = 300;
-const docKey = (url: string) => `doc:${canonicalUrl(url)}`;
+export const docKey = (url: string) => `doc:${canonicalUrl(url)}`;
 
 export async function getDoc(url: string): Promise<DocRecord | undefined> {
   const key = docKey(url);

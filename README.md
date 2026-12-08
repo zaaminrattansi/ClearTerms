@@ -9,6 +9,7 @@
 
 ## What it does
 
+- **Notices policies for you (opt-in).** Turn on auto-detect and ClearTerms recognizes Terms and Privacy pages as you browse: the toolbar icon gets a badge and a small prompt in the corner offers a summary. With the free on-device engine it grades the page in the background, so the icon already shows the letter grade before you click.
 - **Grades the policy (A–F)** from the clauses it finds, using a fixed, explainable formula rather than the model's opinion.
 - **Quotes its sources.** Each finding includes a verbatim quote. ClearTerms checks every quote against the page and flags any it can't find, so made-up claims are easy to spot.
 - **Shows you the clause.** Click a quote and the page scrolls to it and highlights it.
@@ -31,7 +32,9 @@ ClearTerms has no server. Pick one of three engines in Settings:
 
 The on-device engine needs desktop Chrome 138+ and a machine that meets [Chrome's requirements](https://developer.chrome.com/docs/extensions/ai/prompt-api) (about 22 GB free disk, and a 4 GB+ GPU or 16 GB RAM). It's a small model, so long policies are read in parts and findings are less thorough than with the cloud engines.
 
-**Permissions.** The extension asks for no site access at install. Clicking the toolbar icon grants access to the current tab only. Choosing a cloud engine asks for access to that API's domain, and sign-up badges ask for all-sites access only when you turn them on. API keys and history stay in the extension's local storage.
+**Permissions.** The extension asks for no site access at install. Clicking the toolbar icon grants access to the current tab only. Choosing a cloud engine asks for access to that API's domain. Auto-detect and sign-up badges need all-sites access, which ClearTerms asks for only when you turn one on and gives back when both are off. The detector checks each page locally; background grading only ever uses the on-device engine, so a paid API is never called without a click. API keys and history stay in the extension's local storage.
+
+**Auto-detect, in detail.** A small script (about 8 KB, no framework) checks each page once it settles: is the URL or title policy-like, and does the text use enough legal phrasing? Ordinary pages stop there. On a policy page it badges the icon `?` and shows the prompt; clicking it opens the panel and starts the analysis (Chrome only lets an extension open its side panel after a click). If you've analyzed that exact text before, the saved grade appears instantly. "Not on this site" mutes the prompt per site.
 
 ## Install from source
 
@@ -52,18 +55,20 @@ npm run compile   # type-check
 npm run harness   # the real side panel next to a sample policy, with chrome.* faked
 ```
 
-The harness (`dev/`) runs the actual panel UI in a normal browser tab, with a fake `chrome` API and a scripted stand-in for Gemini Nano. Use it for UI work without reloading the extension. Add `?mode=changed` to the URL to see change tracking.
+The harness (`dev/`) runs the actual panel UI in a normal browser tab, with a fake `chrome` API and a scripted stand-in for Gemini Nano. Use it for UI work without reloading the extension. Add `?mode=changed` to the URL to see change tracking, `?mode=detect` for auto-detect with background grading, or `?mode=detect&nano=off` for auto-detect when the on-device model can't run in the background.
 
 ### Layout
 
 ```
 entrypoints/
-  background.ts          opens the side panel; registers the opt-in sign-up script
+  background.ts          opens the side panel; registers the opt-in page scripts; badges the icon
+  detect.content.ts      auto-detect: spots policy pages, shows the in-page prompt (opt-in)
   sidepanel/             React UI: report, history/compare, settings
   signup.content.ts      sign-up form badges (registered at runtime, opt-in)
 lib/
   engines/               on-device Nano, Gemini, and Claude behind one interface
   analyze.ts             chunk → extract findings → verify quotes → merge → grade
+  autodetect.ts          what happens when a policy page is detected (badge, background grading)
   page.ts                functions injected into the page: extract text, highlight quotes
   text.ts                normalization, quote matching, chunking, diffing
   prompt.ts              the one JSON schema and prompts shared by all engines
